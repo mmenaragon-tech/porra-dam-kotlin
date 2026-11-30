@@ -1,6 +1,5 @@
 package org.elCampico.PorraDam.screens.main.jornada
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,52 +32,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.elCampico.PorraDam.R
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.elCampico.PorraDam.data.model.Usuario.Companion.USUARIO_ACTUAL
+import org.elCampico.PorraDam.model.guardarPorras
+import org.elCampico.PorraDam.model.leerEquipos
+import org.elCampico.PorraDam.model.leerJornadas
 import org.elCampico.PorraDam.ui.theme.PorraDamTheme
 
 
-data class Equipo(
-    val nombre: String,
-    @DrawableRes val escudo: Int
-)
-
 @Composable
 fun PantallaJornada(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    vm: JornadasViewModel = viewModel()
 ) {
-    val atletico = Equipo("Atlético Madrid", R.drawable.atm)
-    val realMadrid = Equipo("Real Madrid", R.drawable.rm)
-    val barcelona = Equipo("FC Barcelona", R.drawable.blc)
-    val villarreal = Equipo("Villarreal CF", R.drawable.villa)
-    val sevilla = Equipo("Sevilla FC", R.drawable.sev)
-    val realSociedad = Equipo("Real Sociedad", R.drawable.rs)
-    val betis = Equipo("Betis", R.drawable.betis)
-    val valencia = Equipo("Valencia CF", R.drawable.vlc)
-    val athletic = Equipo("Athletic Club", R.drawable.ath)
-    val celta = Equipo("Celta de Vigo", R.drawable.celta)
-
-    val partidos = listOf(
-        atletico to realMadrid,
-        barcelona to villarreal,
-        sevilla to realSociedad,
-        betis to valencia,
-        athletic to celta
-    )
-
-
+    val contexto = LocalContext.current
+    LaunchedEffect(Unit) {
+        vm.cargar(leerJornadas(contexto, leerEquipos(contexto)))
+    }
     // Un valor de goles por partido y equipo
-    val golesLocal = remember { mutableStateListOf(*Array(partidos.size) { 0 }) }
-    val golesVisitante = remember { mutableStateListOf(*Array(partidos.size) { 0 }) }
+    val golesLocal = remember(vm.partidosEnviados.size) { mutableStateListOf(*Array(vm.partidosEnviados.size) { 0 }) }
+    val golesVisitante = remember(vm.partidosEnviados.size) { mutableStateListOf(*Array(vm.partidosEnviados.size) { 0 }) }
 
     // Solo el contenedor raíz usa "modifier" (trae el padding del Scaffold)
     Column(modifier = modifier.fillMaxSize()) {
         Text(
-            "Jornada 1",
+            "Jornada ${vm.numeroJornada}",
             modifier = Modifier.padding(horizontal = 18.dp),
             color = Color.White,
             fontSize = 30.sp,
@@ -114,55 +98,25 @@ fun PantallaJornada(
                 .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            /*
-            partidos.forEachIndexed { i, (local, visitante) ->
+            itemsIndexed(vm.partidosEnviados) { i, partido ->
                 PartidoItem(
-                    local = local,
-                    visitante = visitante,
+                    escudoLocal = partido.local.escudo,
+                    escudoVisitante = partido.visitante.escudo,
+                    local = partido.local.nombre,
+                    visitante = partido.visitante.nombre,
                     golesLocal = golesLocal[i],
                     golesVisitante = golesVisitante[i],
                     onGolesLocalChange = { golesLocal[i] = it },
                     onGolesVisitanteChange = { golesVisitante[i] = it }
                 )
             }
-
-            */
-            itemsIndexed(partidos) { i, (equipo1, equipo2) ->
-                PartidoItem(
-                    escudoLocal = equipo1.escudo,
-                    escudoVisitante = equipo2.escudo,
-                    local = equipo1.nombre,
-                    visitante = equipo2.nombre,
-                    golesLocal = golesLocal[i],
-                    golesVisitante = golesVisitante[i],
-                    onGolesLocalChange = { golesLocal[i] = it },
-                    onGolesVisitanteChange = { golesVisitante[i] = it }
-                )
-            }
-            /*
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 20.dp, vertical = 15.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Button(
-                    onClick = { /* guardar pronósticos */ },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Text(
-                        "Guardar pronósticos",
-                        fontSize = 20.sp
-                    )
-                }
-            }
-
-            */
 
             item {
                 Button(
-                    onClick = { /* guardar pronósticos */ },
+                    onClick = {
+                        val porras = vm.construirPorras(USUARIO_ACTUAL, golesLocal, golesVisitante)
+                        guardarPorras(contexto, porras)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(100.dp)

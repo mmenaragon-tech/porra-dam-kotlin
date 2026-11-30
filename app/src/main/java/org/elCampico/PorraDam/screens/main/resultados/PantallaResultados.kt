@@ -1,6 +1,5 @@
 package org.elCampico.PorraDam.screens.main.resultados
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,87 +13,68 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.elCampico.PorraDam.R
-import org.elCampico.PorraDam.screens.main.jornada.Equipo
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.elCampico.PorraDam.data.model.Equipo
+import org.elCampico.PorraDam.data.model.PorraPartido
+import org.elCampico.PorraDam.data.model.Usuario.Companion.USUARIO_ACTUAL
+import org.elCampico.PorraDam.model.leerEquipos
+import org.elCampico.PorraDam.model.leerPartidos
+import org.elCampico.PorraDam.model.leerPorras
+import org.elCampico.PorraDam.model.leerPorrasPartido
 import org.elCampico.PorraDam.ui.theme.PorraDamTheme
-
-data class Equipo(
-    val nombre: String,
-    @DrawableRes val escudo: Int
-)
-
-data class ResultadoPartido(
-    val local: Equipo,
-    val visitante: Equipo,
-    val golesLocal: Int,
-    val golesVisitante: Int
-)
-
-data class PorraPartido(
-    val resultado: ResultadoPartido,
-    val golesLocal: Int,
-    val golesVisitante: Int,
-)
+import org.elCampico.PorraDam.model.leerJornadas
+import org.elCampico.PorraDam.ui.utils.SelectorJornada
 
 @Composable
-fun PantallaResultados(modifier: Modifier = Modifier) {
-    val atletico = Equipo("Atlético Madrid", R.drawable.atm)
-    val realMadrid = Equipo("Real Madrid", R.drawable.rm)
-    val barcelona = Equipo("FC Barcelona", R.drawable.blc)
-    val villarreal = Equipo("Villarreal CF", R.drawable.villa)
-    val sevilla = Equipo("Sevilla FC", R.drawable.sev)
-    val realSociedad = Equipo("Real Sociedad", R.drawable.rs)
-    val betis = Equipo("Betis", R.drawable.betis)
-    val valencia = Equipo("Valencia CF", R.drawable.vlc)
-    val athletic = Equipo("Athletic Club", R.drawable.ath)
-    val celta = Equipo("Celta de Vigo", R.drawable.celta)
+fun PantallaResultados(
+    modifier: Modifier = Modifier,
+    vm: ResultadosViewModel = viewModel()
+) {
 
-    val resultados = listOf(
-        ResultadoPartido(atletico, realMadrid, 2, 1),
-        ResultadoPartido(barcelona, villarreal, 3, 0),
-        ResultadoPartido(sevilla, realSociedad, 1, 1),
-        ResultadoPartido(betis, valencia, 2, 1),
-        ResultadoPartido(athletic, celta, 1, 0),
-    )
+    val contexto = LocalContext.current
 
-    val porras = listOf(
-        PorraPartido(resultados[0], 2, 1),
-        PorraPartido(resultados[1],2, 0),
-        PorraPartido(resultados[2],1, 0),
-        PorraPartido(resultados[3],1, 1),
-        PorraPartido(resultados[4],1, 0)
-    )
-
-    val totalPuntos = resultados.zip(porras).sumOf { (resultado, porra) ->
-        calcularPuntos(resultado, porra)
+    LaunchedEffect(Unit) {
+        val (jornadas, porrasPartido) = withContext(Dispatchers.IO) {
+            val jornadas = leerJornadas(contexto, leerEquipos(contexto))
+            val porras = leerPorras(contexto)
+            jornadas to leerPorrasPartido(leerPartidos(jornadas), porras, USUARIO_ACTUAL)
+        }
+        vm.cargar(jornadas, porrasPartido)
     }
-    var colorPuntos = Color.Black
 
-    if (totalPuntos > 0) {
-        colorPuntos = Color.Green
-    } else if (totalPuntos < 0) {
-        colorPuntos = Color.Red
+    val jornadas by vm.jornadas.collectAsState()
+    val seleccionada by vm.seleccionada.collectAsState()
+
+    val porras by vm.porrasEnviadas.collectAsState()
+    val totalPuntos by vm.totalPuntos.collectAsState()
+
+    val colorPuntos = when {
+        totalPuntos > 0 -> Color.Green
+        totalPuntos < 0 -> Color.Red
+        else -> Color.Black
     }
 
     Column(
@@ -111,76 +91,14 @@ fun PantallaResultados(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Resultados", color = Color.Black, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Row(
-                modifier = Modifier
-                    .border(1.dp, Color.LightGray, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Text("Jornada")
-                Icon(Icons.Default.KeyboardArrowDown, "Flecha")
-            }
+            SelectorJornada(jornadas, seleccionada, onSeleccion = vm::seleccionar)
         }
         Text(
             "Resultados oficiales y puntos obtenidos",
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
             color = Color.Black
         )
-        /*
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color.White)
-                .verticalScroll(rememberScrollState())
-                .padding(6.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            resultados.zip(porras).forEach { (resultado, pronostico) ->
-                ResultadoPartido(resultado, pronostico)
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(15.dp))
-                        .fillMaxWidth()
-                        .background(color = Color(0xFFEEEEEE))
-                        .padding(12.dp)
 
-                ) {
-                    Icon(
-                        Icons.Default.Star, "Estrella",
-                        tint = Color.Yellow,
-                        modifier = Modifier.size(38.dp)
-                    )
-                    Text(
-                        "Total jornada",
-                        modifier = Modifier
-                            .padding(horizontal = 5.dp)
-                            .weight(1f)
-                    )
-                    Text(
-                        "+$totalPuntos",
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(color = Color.White)
-                            .padding(12.dp),
-                        color = colorPuntos,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
-            }
-        }
-
-        */
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -189,8 +107,8 @@ fun PantallaResultados(modifier: Modifier = Modifier) {
                 .padding(6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(resultados.zip(porras)) { (resultado, pronostico) ->
-                ResultadoPartido(resultado, pronostico)
+            items(porras) { porraPartido ->
+                ResultadoPartido(porraPartido)
             }
             item {
                 Row(
@@ -234,10 +152,12 @@ fun PantallaResultados(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun ResultadoPartido(resultado: ResultadoPartido, porra: PorraPartido) {
+fun ResultadoPartido(porraPartido: PorraPartido) {
+    val jugado = porraPartido.partido.jugado
+    val resultado = porraPartido.partido
     val colorPrincipal: Color
     val colorSecundario: Color
-    val puntos: Int = calcularPuntos(resultado, porra)
+    val puntos: Int = calcularPuntos(porraPartido)
     if (puntos == 8) {
         colorPrincipal = Color.Green
         colorSecundario = Color(0xFFE8F5E9)
@@ -261,35 +181,67 @@ fun ResultadoPartido(resultado: ResultadoPartido, porra: PorraPartido) {
         ) {
             FilaResultado(resultado.local, resultado.golesLocal)
             FilaResultado(resultado.visitante, resultado.golesVisitante)
-            Text(
-                "Tu porra: ${porra.golesLocal} - ${porra.golesVisitante}",
-                color = colorPrincipal,
-                fontSize = 12.sp,
-                modifier = Modifier
-                    .background(colorSecundario, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp)
-            )
+            if (porraPartido.porra != null) {
+                Text(
+                    "Tu porra: ${porraPartido.porra.golesLocal} - ${porraPartido.porra.golesVisitante}",
+                    color = colorPrincipal,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .background(colorSecundario, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 6.dp)
+                )
+            }
         }
-        Box(
-            
-            modifier = Modifier
-                .align(Alignment.Top)
-                .padding(start = 20.dp, top = 12.dp)
-                .background(colorSecundario, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 12.dp)
-        ) {
-            Text(
-                "+${calcularPuntos(resultado, porra)}",
-                color = colorPrincipal,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
+
+        if (jugado && porraPartido.porra != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .padding(start = 20.dp, top = 12.dp)
+                    .background(colorSecundario, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+            ) {
+                Text(
+                    "+$puntos",
+                    color = colorPrincipal,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+            }
+
+        } else if(!jugado) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .padding(start = 20.dp, top = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        porraPartido.partido.hora,
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp
+                    )
+                    Text(
+                        porraPartido.partido.fecha,
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .padding(horizontal = 8.dp)
             )
         }
     }
 }
 
 @Composable
-fun FilaResultado(equipo: Equipo, goles: Int) {
+fun FilaResultado(equipo: Equipo, goles: Int?) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
@@ -307,7 +259,7 @@ fun FilaResultado(equipo: Equipo, goles: Int) {
         }
         Text(equipo.nombre, color = Color.Black)
         Text(
-            "$goles",
+            "${goles ?: ""}",
             color = Color.Black,
             fontWeight = FontWeight.Bold,
             fontSize = 18.sp
@@ -316,21 +268,16 @@ fun FilaResultado(equipo: Equipo, goles: Int) {
 
 }
 
-fun calcularPuntos(resultado: ResultadoPartido, porra: PorraPartido): Int {
-    // 1 = gana local, 0 = empate, -1 = gana visitante
-    val signoResultado = resultado.golesLocal.compareTo(resultado.golesVisitante)
-    val signoPorra = porra.golesLocal.compareTo(porra.golesVisitante)
+fun calcularPuntos(pp: PorraPartido): Int {
+    val porra = pp.porra ?: return 0
+    val gl = pp.partido.golesLocal ?: return 0
+    val gv = pp.partido.golesVisitante ?: return 0
 
-    return if (resultado.golesLocal == porra.golesLocal &&
-        resultado.golesVisitante == porra.golesVisitante
-    ) {
-        8   // resultado exacto
-    } else if (signoResultado == signoPorra) {
-        4   // acierta quién gana (o el empate), pero no los goles
-    } else if (resultado.golesLocal == porra.golesLocal) {
-        2   // falla el signo, pero acierta los goles del local
-    } else {
-        0
+    return when {
+        gl == porra.golesLocal && gv == porra.golesVisitante -> 8
+        gl.compareTo(gv) == porra.golesLocal.compareTo(porra.golesVisitante) -> 4
+        gl == porra.golesLocal -> 2
+        else -> 0
     }
 }
 
